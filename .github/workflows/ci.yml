@@ -1,0 +1,27 @@
+name: CI
+
+# PR과 main 반영마다: 의존성 설치 → 타입 검사 → 빌드 → 단위 시험 → 스모크 테스트
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: 의존성 설치
+        run: npm ci --legacy-peer-deps
+      - name: 타입 검사
+        run: npm run check
+      - name: 빌드
+        run: npm run build
+      - name: 단위 시험 (공통 규칙·걷기 감지·좌식 합산)
+        run: npm run test:unit
+      - name: 스모크 테스트 (임시 데이터 폴더, 실제 DB 사용 안 함)
+        run: npm run test:smoke
