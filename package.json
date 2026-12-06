@@ -11,7 +11,10 @@
     "start": "NODE_ENV=production node dist/index.js",
     "preview": "vite preview --host",
     "check": "tsc --noEmit",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:unit": "tsx tests/scoring.test.ts",
+    "test:smoke": "node scripts/smoke-test.mjs",
+    "test": "npm run test:unit && npm run test:smoke"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

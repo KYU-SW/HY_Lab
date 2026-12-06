@@ -48,6 +48,7 @@ export type Dashboard = TodayInfo & {
 export type CalendarDay = {
   date: string;
   totalSeconds: number;
+  sitMin?: number;
   movementCount: number;
   maxContinuousSeconds: number;
   edema: EdemaLevel | null;

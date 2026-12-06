@@ -137,9 +137,9 @@ flowchart TD
 | [month21](https://github.com/month21) | 초기 프로토타입, 타이머·캘린더 수정, 스트레칭 카드 수정 | `8827c2d`, [PR #1](https://github.com/KYU-SW/HY_Lab/pull/1), [PR #2](https://github.com/KYU-SW/HY_Lab/pull/2) |
 | [songhb2005](https://github.com/songhb2005) | 로그인·타이머·캘린더 관련 PR 개설·병합, 이후 화면·서버·공통 규칙 업데이트 커밋 | [PR #3](https://github.com/KYU-SW/HY_Lab/pull/3), [개발 이력](https://github.com/KYU-SW/HY_Lab/commits/main/) |
 
-표는 공개 커밋·PR에서 확인한 작업입니다. 실명과 계정 대응, 기획·시험·문서 작업의 개인별 담당과 공동 작업 범위는 팀원 확인 대기 상태입니다. 기여 문서에 산출물과 확인자를 연결하도록 구성했습니다.
+`songhb2005`는 송희범(PM2), `month21`은 조예은(PM1)입니다. 송희범은 앱 구현 대부분·기록 규칙 설계와 근거·배포·설계/시험 문서·점검 대응을, 조예은은 기획서·초기 프로토타입·실기기 점검·판넬을 맡았고, 설문은 공동으로 진행합니다.
 
-이번 평가 보완 문서 초안 작성에는 ChatGPT를 활용했습니다. 팀이 근거·담당·시험 결과를 검토해 제출 내용을 확정합니다. [상세 기여와 AI 활용 기록](contributions.md)
+구현과 문서 초안에는 Claude를, 11/27 평가 보완 문서 초판에는 ChatGPT를 활용했습니다. 기능 범위, 규칙 채택, 시험·실기기 확인은 팀이 직접 했습니다. [상세 기여와 AI 활용 기록](contributions.md)
 
 ## 실행 방법
 
@@ -182,6 +182,7 @@ npm run dev
 ```bash
 npm run check
 npm run build
+npm test        # 단위 시험 + 스모크 테스트 (빌드 후)
 npm start
 ```
 
@@ -191,17 +192,15 @@ npm start
 
 | 항목 | 상태·근거 |
 | --- | --- |
-| 타입 검사 | 2026-11-27, 소스 `d9d8da2`, Node.js 24.22.3에서 성공. [로그](verification/typecheck.log) |
-| 프로덕션 빌드 | 같은 조건에서 성공, 화면·서버 번들 생성. [로그](verification/build.log) |
-| 기능 시험 | 가입·좌식 기록·완료·수업 보류 등 13개 시험 절차 작성, 실제 결과 기입 대기 |
-| 자동 스모크 테스트·CI | 구현 예정 |
-| 기기별 푸시 시험 | 미실행 |
+| 타입 검사 · 빌드 | 2026-12-06 성공. [로그](verification/typecheck.log) · [로그](verification/build.log) |
+| 단위 시험 | `npm run test:unit` 31/31 통과 (기록 규칙·추천·걷기 감지·좌식 합산). [로그](verification/unit-test.log) |
+| 스모크 테스트 | `npm run test:smoke` 14/14 통과 (가입→기록→일정→운동→조회→CSV→권한·입력 오류→삭제). [로그](verification/smoke-test.log) |
+| CI | [GitHub Actions](.github/workflows/ci.yml): PR·main마다 설치→타입 검사→빌드→단위→스모크 |
+| 실기기 시험 (걷기 감지·푸시·수업 중 보류) | 팀원 점검으로 일부 확인, 정식 기록은 진행 예정 |
 | 사용자 조사·효과 비교 | 계획 작성, 결과 미수집 |
-| 중복 폴더 | 차이 확인·정리 절차 작성, 실제 삭제와 배포 경로 확인 대기 |
+| 중복 폴더 `HY_Lab/` | 삭제 절차 작성, 배포 경로 확인 후 삭제 |
 
-빌드 성공은 번들 생성 확인입니다. 로그인부터 실천 기록까지의 정상 동작은 별도 기능 시험으로 확인합니다. [실행 환경·기능별 시험 절차](test-results.md)
-
-스모크 테스트는 시험 계정 생성 → 로그인 → 타이머 기록 → 운동 완료 → 조회 흐름으로 구현할 예정입니다. 임시 데이터 폴더·별도 포트에서 실행하고, 수업 중 보류와 보류 중 움직임 취소도 검증합니다. 알림별 표시·응답 기록과 방식별 실천율 저장 역시 후속 보완 항목입니다.
+전체 결과와 이전 시험 절차(T01~T13)별 대응은 [test-results.md](test-results.md)에 있습니다.
 
 ## 폴더 구성과 실행 기준
 
@@ -213,15 +212,17 @@ npm start
 | `server/db.ts` | 저장·조회·집계 |
 | `server/push.ts` | 푸시와 보류 알림 |
 | `server/ics.ts`, `server/oauth.ts` | 일정 가져오기·소셜 로그인 |
-| `shared/scoring.ts` | 운동 목록·목표·추천 공통 규칙 |
-| 루트의 `*.md`, `verification/` | 프로젝트·평가 근거 문서와 실행 로그 |
+| `shared/scoring.ts` | 운동 목록·목표·추천·좌식 합산 공통 규칙 |
+| `client/src/lib/motion.ts` | 걷기 자동 감지 |
+| `server/auth.ts` | 로그인 토큰·본인 확인 |
+| 루트의 `*.md`, `verification/` | 근거·비교·기여·평가·시험 문서와 실행 로그 |
+| `tests/`, `scripts/`, `.github/workflows/` | 단위 시험, 스모크 테스트, CI |
 | 내부 `HY_Lab/` | 이전 중첩 복사본, 비교·정리 대상 |
 
-루트와 중첩본에는 서로 다른 코드가 있습니다. 최신 기능 검토와 위 실행 안내는 루트를 기준으로 작성했습니다. 실제 배포의 Root Directory·Build Command·Start Command를 확인하고 중첩본에 필요한 수정이 있는지 비교한 뒤 정리합니다. 배포 설정 확인은 아직 진행 전입니다. [역할 정의·차이·정리 절차](repository-structure.md)
+최신 코드는 루트에 있고, 내부 `HY_Lab/`은 이전 복사본이라 배포 경로 확인 후 삭제합니다. [역할 정의·차이·정리 절차](repository-structure.md)
 
 ## 상세 문서
 
-현재 저장소에 올라간 루트 경로를 기준으로 연결했습니다.
 
 | 문서 | 내용 |
 | --- | --- |

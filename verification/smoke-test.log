@@ -1,0 +1,20 @@
+
+> sijakjeom-preview@1.0.0 test:smoke
+> node scripts/smoke-test.mjs
+
+PASS SM01 회원가입·로그인 — 200
+PASS SM02 토큰 없이 요청 → 401 — 401
+PASS SM03 다른 사용자 기록 → 403 — 403
+PASS SM04 좌식 타이머 기록(heartbeat) — 오늘 30초
+PASS SM05 목표 저장(앉을 시간 4시간, 목표 5회) — 목표 5, 권장 8
+PASS SM06 일정 등록(지금 앞뒤 1시간 수업) — 201
+PASS SM14 타이머 끈 뒤 heartbeat는 누적 안 됨 — 오늘 30초 (끄기 전 30초)
+PASS SM07 운동 완료 → 일어나기 1회 — 일어나기 1
+PASS SM08 캘린더에 같은 기록 — 일어나기 1, 움직임 구간 1
+PASS SM09 통계·캘린더·CSV 좌식 분 일치 — 캘린더 55 · 통계 55 · CSV 55분, 제외 5분
+PASS SM10 잘못된 입력 → 400 (목표 0회, 없는 운동, 시간 형식) — 400,400,400
+PASS SM11 동의 없이 건강 정보 저장 → 400 — 400
+PASS SM12 CSV에 이메일 없음 — 이메일 미포함
+PASS SM13 계정 삭제 후 토큰 무효 — 204 → 401
+
+14/14 passed

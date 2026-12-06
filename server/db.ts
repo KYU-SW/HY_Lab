@@ -562,6 +562,28 @@ export function addHeartbeatSeconds(userId: string, seconds: number) {
   return dayLog;
 }
 
+/**
+ * 하루 좌식 시간(분) — 화면·통계·CSV 공통: combineSitting 규칙
+ * (측정·자기보고·일정 추정, 미확인 제외, 확인된 기립·이동 제외, 겹침 한 번)
+ * 구간 기록이 없던 예전 날(구간·일정 모두 없음)은 타이머 누적값을 그대로 쓴다.
+ */
+export function sitMinutesOf(userId: string, date: string): number {
+  const log = db.sitting[userId]?.[date];
+  const created = db.users[userId]?.createdAt ? new Date(db.users[userId].createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" }) : "";
+  // 가입 전 날짜에는 일정 추정을 넣지 않는다
+  const sched = date >= created ? scheduleSegments(userId, date) : [];
+  const segs: { start: string; end: string; source: string }[] = [...(log?.segments ?? []), ...sched];
+  if (date === todayIso()) {
+    const cur = getCurrentSegment(userId);
+    if (cur && cur.source !== "unknown") {
+      const dayStart = new Date(`${date}T00:00:00+09:00`).toISOString();
+      segs.push({ start: cur.start > dayStart ? cur.start : dayStart, end: new Date().toISOString(), source: cur.source });
+    }
+  }
+  if (!segs.length) return Math.round((log?.totalSeconds ?? 0) / 60);
+  return combineSitting(segs, standBreaksOf(log?.moves ?? [])).totalMin;
+}
+
 export function getMonthLog(userId: string, month: string) {
   // month: "YYYY-MM"
   const logs = db.sitting[userId] ?? {};
@@ -570,6 +592,7 @@ export function getMonthLog(userId: string, month: string) {
     .map(([date, log]) => ({
       date,
       totalSeconds: log.totalSeconds,
+      sitMin: sitMinutesOf(userId, date),
       movementCount: log.movementCount,
       maxContinuousSeconds: log.maxContinuousSeconds ?? 0,
       edema: log.edema ?? null,
@@ -624,8 +647,7 @@ export function getWeeklyLog(userId: string, days = 7): { date: string; minutes:
     const d = new Date();
     d.setDate(d.getDate() - i);
     const iso = d.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
-    const seconds = db.sitting[userId]?.[iso]?.totalSeconds ?? 0;
-    result.push({ date: iso, minutes: Math.round(seconds / 60) });
+    result.push({ date: iso, minutes: sitMinutesOf(userId, iso) });
   }
   return result;
 }
@@ -718,7 +740,7 @@ export function getPeriodStats(userId: string, kind: "weekly" | "monthly", count
         const day = new Date(ws);
         day.setDate(day.getDate() + d);
         const iso = day.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
-        sec += logs[iso]?.totalSeconds ?? 0;
+        if (iso <= todayIso()) sec += sitMinutesOf(userId, iso) * 60;
         mv += logs[iso]?.movementCount ?? 0;
       }
       out.push({ label: i === 0 ? "이번주" : `${i}주전`, minutes: Math.round(sec / 60), movements: mv });
@@ -729,8 +751,11 @@ export function getPeriodStats(userId: string, kind: "weekly" | "monthly", count
       const d = new Date(y, m - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       let sec = 0, mv = 0;
-      for (const [date, log] of Object.entries(logs)) {
-        if (date.startsWith(key)) { sec += log.totalSeconds; mv += log.movementCount; }
+      for (let day = new Date(d); day.getMonth() === d.getMonth(); day.setDate(day.getDate() + 1)) {
+        const iso = `${key}-${String(day.getDate()).padStart(2, "0")}`;
+        if (iso > todayIso()) break;
+        sec += sitMinutesOf(userId, iso) * 60;
+        mv += logs[iso]?.movementCount ?? 0;
       }
       out.push({ label: i === 0 ? "이번달" : `${d.getMonth() + 1}월`, minutes: Math.round(sec / 60), movements: mv });
     }

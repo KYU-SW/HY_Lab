@@ -1,6 +1,6 @@
 # 배경과 기능 선택 근거
 
-작성일 2026-11-27 · 팀 검토본
+작성일 2026-11-27 · 개정 2026-12-06 · 팀 검토본
 
 ## 대상과 사용 상황
 
@@ -37,10 +37,10 @@
 
 ## 근거 사용 범위
 
-공식 앱 비교에서 일정에 따른 알림 조절 기능이 확인되므로 시간표 고려 자체를 유일한 기능으로 주장할 수 없다. 시작점의 검토 대상은 대학생 시간표·상황별 동작·일어나기 목표를 묶은 흐름이다. [유사 앱 비교](comparison.md)
+Time Out, Galaxy Watch, Fitbit에도 일정·시간대에 따른 알림 조절이 있고 Apple Watch에는 매시 일어서기 알림이 있으므로, 시간표 고려나 일어나기 알림 자체를 유일한 기능으로 주장할 수 없다. 시작점의 검토 대상은 대학생 시간표·상황별 동작·일어나기 목표를 묶은 흐름이다. [유사 앱 비교](comparison.md)
 
 30분 주기, 목표 계산, 추천 우선순위는 코드에 구현된 제품 규칙이다. 해당 수치의 적절성은 별도 검증 대상이다. 현재 자료로 질병 예방률·혈류 개선·개인 발병위험 감소를 결과로 제시할 수 없다. 이번 평가 지표는 실천·방해·사용성에 맞춘다.
 
 ## 구현 근거
 
-[목표·추천 공통 계산](https://github.com/KYU-SW/HY_Lab/blob/d9d8da28441a5acf07a75b3fa9f031b1851ac4f1/shared/scoring.ts) · [알림 판단](https://github.com/KYU-SW/HY_Lab/blob/d9d8da28441a5acf07a75b3fa9f031b1851ac4f1/server/push.ts) · [실천 기록](https://github.com/KYU-SW/HY_Lab/blob/d9d8da28441a5acf07a75b3fa9f031b1851ac4f1/server/db.ts) · [앱 화면](https://github.com/KYU-SW/HY_Lab/blob/d9d8da28441a5acf07a75b3fa9f031b1851ac4f1/client/src/pages/Home.tsx)
+[목표·추천 공통 계산](shared/scoring.ts) · [알림 판단](server/push.ts) · [실천 기록](server/db.ts) · [앱 화면](client/src/pages/Home.tsx)

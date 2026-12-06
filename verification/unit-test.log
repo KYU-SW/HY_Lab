@@ -1,0 +1,37 @@
+
+> sijakjeom-preview@1.0.0 test:unit
+> tsx tests/scoring.test.ts
+
+PASS U01 30분 안 두 번 일어나기 — 인정 1, 전체 2
+PASS U02 30분 넘게 떨어진 두 번 — 인정 2
+PASS U03 앉아서 한 동작 — 일어나기 0, 앉아서 1, 전체 1
+PASS U04 목표 범위 (앉을 시간 4시간) — 최소 4, 권장 8
+PASS U05 목표 범위 (앉을 시간 없음) — 최소 1, 권장 null
+PASS U06 목표 상한 48회 — 목표 48
+PASS U07 목표 제안: 5일 모두 달성 — 제안 6
+PASS U08 목표 제안: 4일만 기록 — 제안 null
+PASS U09 목표 제안: 이미 권장 이상 — 제안 null
+PASS U10 숨찬 운동 분 (고강도 2배) — 점핑잭 2, 하프스쿼트 1, 발목펌프 0
+PASS U11 추천: 무릎 불편 → 스쿼트·런지 제외 — 추천 standing_calf,knee_raise,side_leg,sit_stand
+PASS U12 추천: 강의실에서 버피·점핑잭 제외 — 추천 stairs_slow,brisk_walk,stairs_fast
+PASS U13 추천: 1분이면 짧은 이동만 — 추천 hallway,water
+PASS U14 추천: 운동 자주 함 → 고강도 1순위 — 1순위 stairs_fast
+PASS U15 추천: 사용자가 뺀 운동 제외 — 추천 walk_easy,hallway,phone_walk
+PASS U16 권장 시간: 30분 넘게 앉음 → 5분 — 31분 300초, 10분 180초
+PASS U17 칼로리: 몸무게 없으면 표시 안 함 — null
+PASS U18 걸음 박자: 주머니 걷기(1.8Hz, 진폭 1.5) — true
+PASS U19 걸음 박자: 손에 들고 걷기(진폭 0.6) — true
+PASS U20 걸음 박자: 가만히 있음 — false
+PASS U21 걸음 박자: 불규칙하게 흔들기 — false
+PASS U22 걸음 박자: 버스 진동(12Hz) — false
+PASS U23 GPS: 정지 — still
+PASS U24 GPS: 걷기 속도(초속 1.3m) — walking
+PASS U25 GPS: 버스 속도(초속 10m) — vehicle
+PASS S01 09~11 일정 + 10:00~10:05 걷기 기록 — 합계 115분, 최장 60분, 제외 5분
+PASS S02 09~11 일정만, 움직임 근거 없음 — 합계 120분, 일정 추정 120분
+PASS S03 타이머 09:30~10:30 + 일정 09~11 겹침 — 합계 120분 (추정 60 · 일정 120 따로 표시)
+PASS S04 앉아서 한 동작은 빼지 않음 — 합계 120분
+PASS S05 미확인 구간은 합계에서 제외 — 합계 60분, 미확인 60분
+PASS S06 시작·끝 모르는 예전 기록은 만들지 않음 — 제외 구간 0개
+
+31/31 passed
