@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import pg from "pg";
-import { summarizeDay, goalSuggestion, EXERCISE_BY_ID, type BodyProfile, type DaySummary, type MoveRecord, type PlanSource, type RecoveryRecord } from "../shared/scoring";
+import { summarizeDay, goalSuggestion, combineSitting, standBreaksOf, EXERCISE_BY_ID, type BodyProfile, type DaySummary, type MoveRecord, type PlanSource, type RecoveryRecord } from "../shared/scoring";
 
 // process.cwd() 기준으로 고정 (esbuild로 번들된 뒤에는 import.meta.dirname이
 // dist/ 를 가리켜서, 빌드할 때마다 데이터가 날아갈 수 있기 때문)
@@ -427,19 +427,43 @@ export function deleteUser(userId: string) {
   save(db);
 }
 
-/** 파일럿 분석용: 날짜별 요약 CSV (개인 식별 정보 없음) */
+/**
+ * 파일럿 분석용: 날짜별 요약 CSV (개인 식별 정보 없음)
+ * - 가입일부터 오늘까지, 기록이 있거나 일정이 있는 날을 모두 내보낸다 (has_record로 구분)
+ * - sit_min_estimate / sit_min_self / schedule_sit_min: 출처별 원래 분량 (서로 섞지 않음)
+ * - combined_estimate_min / longest_combined_estimate_min: 화면과 같은 규칙(combineSitting)으로
+ *   확인된 기립·이동 구간을 빼고 겹침을 한 번만 센 합계·최장
+ */
 export function exportCsv(userId: string) {
   const logs = db.sitting[userId] ?? {};
-  const rows = [["date", "plan_sit_min", "plan_source", "goal", "stand_count", "stand_verified", "seated_count", "total_count", "active_min", "segments", "sit_min_estimate", "sit_min_self", "unknown_min", "longest_sit_min", "alerts", "alerts_responded"].join(",")];
-  for (const [date, log] of Object.entries(logs).sort(([a], [b]) => a.localeCompare(b))) {
-    const sm = summaryOf(userId, date, log);
-    const segs = log.segments ?? [];
-    const mins = (src: SitSource) => segs.filter((g) => g.source === src).reduce((a, g) => a + (new Date(g.end).getTime() - new Date(g.start).getTime()) / 60000, 0);
+  const head = ["date", "has_record", "plan_sit_min", "plan_source", "goal", "stand_count", "stand_verified", "seated_count", "total_count", "active_min",
+    "segments", "sit_min_estimate", "sit_min_self", "schedule_sit_min", "unknown_min", "confirmed_stand_min", "longest_sit_min",
+    "combined_estimate_min", "longest_combined_estimate_min", "alerts", "alerts_responded"];
+  const rows = [head.join(",")];
+  const created = db.users[userId]?.createdAt ? new Date(db.users[userId].createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" }) : todayIso();
+  const first = [created, ...Object.keys(logs)].sort()[0];
+  const dates: string[] = [];
+  for (let d = new Date(first + "T12:00:00+09:00"); ; d.setDate(d.getDate() + 1)) {
+    const iso = d.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+    if (iso > todayIso()) break;
+    dates.push(iso);
+  }
+  for (const date of dates) {
+    const log = logs[date];
+    const sched = scheduleSegments(userId, date);
+    const recorded = hasRecord(log) || (log?.segments?.length ?? 0) > 0;
+    if (!recorded && !sched.length) continue;
+    const l: DayLog = log ?? { totalSeconds: 0, movementCount: 0 };
+    const sm = summaryOf(userId, date, l);
+    const segs = l.segments ?? [];
+    const all = [...segs, ...sched];
+    const c = combineSitting(all, standBreaksOf(l.moves ?? []));
     const valid = segs.filter((g) => g.source !== "unknown").map((g) => (new Date(g.end).getTime() - new Date(g.start).getTime()) / 60000);
-    const verified = (log.moves ?? []).filter((m) => m.check === "verified").length;
-    rows.push([date, sm.plannedSitMin ?? "", sm.planSource, sm.goal, sm.standCount, verified, sm.seatedCount, sm.totalCount, sm.activeMin, segs.length,
-      Math.round(mins("estimate")), Math.round(mins("self")), Math.round(mins("unknown")), valid.length ? Math.round(Math.max(...valid)) : "",
-      log.alerts?.length ?? 0, log.alerts?.filter((a) => a.responded).length ?? 0].join(","));
+    const verified = (l.moves ?? []).filter((m) => m.check === "verified").length;
+    rows.push([date, recorded ? 1 : 0, sm.plannedSitMin ?? "", sm.planSource, sm.goal, sm.standCount, verified, sm.seatedCount, sm.totalCount, sm.activeMin,
+      segs.length, c.bySource.estimate ?? 0, c.bySource.self ?? 0, c.bySource.schedule ?? 0, c.bySource.unknown ?? 0, c.breakMin,
+      valid.length ? Math.round(Math.max(...valid)) : "", c.totalMin, c.longestMin ?? "",
+      l.alerts?.length ?? 0, l.alerts?.filter((a) => a.responded).length ?? 0].join(","));
   }
   return rows.join("\n") + "\n";
 }
@@ -551,6 +575,7 @@ export function getMonthLog(userId: string, month: string) {
       edema: log.edema ?? null,
       summary: summaryOf(userId, date, log),
       segments: [...(log.segments ?? []), ...scheduleSegments(userId, date)],
+      breaks: standBreaksOf(log.moves ?? []),
     }));
 }
 

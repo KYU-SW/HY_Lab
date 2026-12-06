@@ -33,6 +33,7 @@ export type Dashboard = TodayInfo & {
   todayMoves: MoveRecord[];
   todayRecoveries: RecoveryRecord[];
   todaySegments: SitSegment[];
+  todayBreaks?: { start: string; end: string }[];
   currentSegment: { start: string; source: SitSource } | null;
   lowHours: { hour: number; sent: number; rate: number }[];
   profile: BodyProfile;
@@ -52,6 +53,7 @@ export type CalendarDay = {
   edema: EdemaLevel | null;
   summary: DaySummary;
   segments: SitSegment[];
+  breaks?: { start: string; end: string }[];
 };
 
 export type EdemaLevel = "없음" | "약함" | "보통" | "심함";

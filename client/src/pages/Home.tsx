@@ -12,6 +12,7 @@ import {
   STAND_DEDUPE_MIN,
   LONG_SIT_MIN,
   recommendedSec,
+  combineSitting,
   bandOf,
   kcalOf,
   recommend,
@@ -468,6 +469,7 @@ function HomeScreen({
   movementCount,
   today: todayInfo,
   segments,
+  breaks,
   currentSeg,
   onSetGoal,
   onSetPlanned,
@@ -487,6 +489,7 @@ function HomeScreen({
   movementCount: number;
   today: TodayInfo;
   segments: SitSegment[];
+  breaks: { start: string; end: string }[];
   currentSeg: { start: string; source: SitSource } | null;
   onSetGoal: (goal: number) => void;
   onSetPlanned: (min: number | null) => void;
@@ -525,7 +528,7 @@ function HomeScreen({
         <div className="stat-card"><div className="stat-card-top"><span>오늘 좌식시간 (추정)</span><Clock3 size={16} /></div><strong>{String(today.h).padStart(2, "0")}<span>h</span> {String(today.m).padStart(2, "0")}<span>m</span></strong><small>{user.breakIntervalMin}분마다 한 번씩 움직이면 좋아요</small></div>
         <div className="stat-card"><div className="stat-card-top"><span>오늘 한 동작</span><Footprints size={16} /></div><strong>{String(Math.max(movementCount, todayInfo.summary.totalCount)).padStart(2, "0")}<span>회</span></strong><small>서서 {Math.max(movementCount, todayInfo.summary.totalCount) - todayInfo.summary.seatedCount}회 + 앉아서 {todayInfo.summary.seatedCount}회</small></div>
       </section>
-      <SegmentList segments={segments} current={currentSeg} />
+      <SegmentList segments={segments} breaks={breaks} current={currentSeg} />
       <button className="primary-button move-cta" onClick={onMove}><span className="cta-icon"><Zap size={17} fill="currentColor" /></span>지금 바로 움직이기<ArrowRight size={17} /></button>
       <BottomNav current="home" onNavigate={onNavigate} />
     </div>
@@ -677,32 +680,27 @@ const SOURCE_LABEL: Record<SitSource, string> = { estimate: "추정", self: "자
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
 const segMin = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
 
-/** 좌식 구간 목록: Tᵢ = 끝 − 시작, 최장 = max(Tᵢ) (추정·자기보고 구간만, 미확인은 제외) */
-function SegmentList({ segments, current }: { segments: SitSegment[]; current?: { start: string; source: SitSource } | null }) {
+/** 좌식 구간 목록: 합계·최장은 화면·CSV 공통 규칙(combineSitting) — 확인된 기립·이동 시간은 빼고, 겹침은 한 번만 */
+function SegmentList({ segments, breaks = [], current }: { segments: SitSegment[]; breaks?: { start: string; end: string }[]; current?: { start: string; source: SitSource } | null }) {
   const [open, setOpen] = useState(false);
   const rows = [...segments, ...(current && current.source !== "unknown" ? [{ start: current.start, end: new Date().toISOString(), source: current.source, live: true }] : [])]
     .map((sg) => ({ ...sg, min: segMin(sg.start, sg.end) }))
     .sort((a, b) => a.start.localeCompare(b.start))
     .filter((r) => r.min >= 1);
   const valid = rows.filter((r) => r.source !== "unknown");
-  // 타이머 기록과 일정이 겹치면 한 번만 세도록 시간대를 합쳐서 합계·최장 계산
-  const merged: [number, number][] = [];
-  for (const [a, b] of valid.map((r) => [new Date(r.start).getTime(), new Date(r.end).getTime()] as [number, number]).sort((x, y) => x[0] - y[0])) {
-    const last = merged[merged.length - 1];
-    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]);
-  }
-  const mergedMin = merged.map(([a, b]) => Math.round((b - a) / 60000)).filter((m) => m >= 1);
-  const longest = mergedMin.length ? Math.max(...mergedMin) : null;
-  const total = mergedMin.reduce((a, m) => a + m, 0);
-  const unknownMin = rows.filter((r) => r.source === "unknown").reduce((a, r) => a + r.min, 0);
+  const combined = combineSitting(rows, breaks);
+  const longest = combined.longestMin;
+  const total = combined.totalMin;
+  const unknownMin = combined.bySource.unknown ?? 0;
+  const breakRows = breaks.filter((b) => segMin(b.start, b.end) >= 1 && rows.some((r) => r.source !== "unknown" && r.start < b.end && r.end > b.start));
   return <div className="segment-box">
     <button className="segment-head" onClick={() => setOpen((v) => !v)}>
-      <span><b>좌식 구간 {valid.length}개</b> · 합계 {formatMinutes(total)} · 최장 {longest != null ? formatMinutes(longest) : "계산 불가"}{unknownMin > 0 ? ` · 미확인 ${formatMinutes(unknownMin)}` : ""}</span>
+      <span><b>좌식 구간 {valid.length}개</b> · 합계 {formatMinutes(total)} · 최장 {longest != null ? formatMinutes(longest) : "계산 불가"}{combined.breakMin > 0 ? ` · 움직임 ${formatMinutes(combined.breakMin)} 제외` : ""}{unknownMin > 0 ? ` · 미확인 ${formatMinutes(unknownMin)}` : ""}</span>
       <ChevronDown size={15} className={open ? "is-open" : ""} />
     </button>
     {open && <>
-      {rows.length ? <ul className="segment-list">{rows.map((r, i) => <li key={i}><span>{hhmm(r.start)} ~ {"live" in r ? "지금" : hhmm(r.end)}{"title" in r && r.title ? ` · ${r.title}` : ""}{"unseenMin" in r && r.unseenMin ? <small className="seg-unseen"> 앱 닫힘 {formatMinutes(r.unseenMin)} 포함</small> : null}</span><b>{formatMinutes(r.min)}</b><em className={`seg-src seg-src--${r.source}`}>{SOURCE_LABEL[r.source]}</em></li>)}</ul> : <p className="segment-empty">기록된 구간이 없어요</p>}
-      <p className="segment-note">추정 = 타이머·움직임 기록으로 추정 · 자기보고 = 내가 앉았다고 확인 · 일정 추정 = 일정표(수업·회의 등)로 앉아 있었을 것으로 추정 · 미확인 = 타이머가 꺼져 있던 시간(합계·최장에서 제외) · 겹치는 시간은 한 번만 셈 · "앱 닫힘 포함" = 그 구간 중 앱이 닫혀 있어 확인 못 한 시간이 있음. 폰으로 자세를 확정할 수 없어서 모두 실측치가 아니에요.</p>
+      {rows.length ? <ul className="segment-list">{rows.map((r, i) => <li key={i}><span>{hhmm(r.start)} ~ {"live" in r ? "지금" : hhmm(r.end)}{"title" in r && r.title ? ` · ${r.title}` : ""}{"unseenMin" in r && r.unseenMin ? <small className="seg-unseen"> 앱 닫힘 {formatMinutes(r.unseenMin)} 포함</small> : null}</span><b>{formatMinutes(r.min)}</b><em className={`seg-src seg-src--${r.source}`}>{SOURCE_LABEL[r.source]}</em></li>)}{breakRows.map((b, i) => <li key={`b${i}`} className="seg-break"><span>{hhmm(b.start)} ~ {hhmm(b.end)} · 움직인 시간</span><b>−{formatMinutes(segMin(b.start, b.end))}</b><em className="seg-src seg-src--break">제외</em></li>)}</ul> : <p className="segment-empty">기록된 구간이 없어요</p>}
+      <p className="segment-note">추정 = 타이머·움직임 기록으로 추정 · 자기보고 = 내가 앉았다고 확인 · 일정 추정 = 일정표(수업·회의 등)로 앉아 있었을 것으로 추정 · 미확인 = 타이머가 꺼져 있던 시간(합계·최장에서 제외) · 움직인 시간(서서 한 동작 기록) = 일정 추정이 있어도 앉은 시간에서 뺌 · 겹치는 시간은 한 번만 셈 · "앱 닫힘 포함" = 그 구간 중 앱이 닫혀 있어 확인 못 한 시간이 있음. 폰으로 자세를 확정할 수 없어서 모두 실측치가 아니에요.</p>
     </>}
   </div>;
 }
@@ -760,13 +758,13 @@ function CalendarScreen({ userId, onNavigate, currentSeg }: { userId: string; on
   const sm = selected?.summary;
   const doneDays = Object.values(records).filter((r) => r.summary?.standDone).length;
 
-  return <div className="screen app-screen calendar-screen"><StatusBar /><div className="page-header"><div><span className="section-kicker">YOUR RECORD</span><h2>캘린더</h2></div><button className="icon-button" onClick={() => { setYear(Number(todayIso.slice(0, 4))); setMonth(Number(todayIso.slice(5, 7))); setSelectedDate(todayIso); }}><MoreHorizontal size={19} /></button></div><div className="calendar-summary"><div className="calendar-summary-icon"><CalendarDays size={17} /></div><div><strong>이번 달의 리듬</strong><span>{loading ? "불러오는 중..." : `이번 달 ${recordedDays}일 기록 · 그중 일어나기 목표를 다 채운 날 ${doneDays}일`}</span></div><div className="calendar-summary-score">{totalMovements}<span>회</span></div></div><div className="month-switcher"><button onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{year}년 {month}월</strong><button onClick={() => moveMonth(1)} disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.3 } : undefined}><ChevronRight size={18} /></button></div><div className="calendar-weekdays">{WEEKDAY_LABEL.map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{Array.from({ length: firstWeekday }, (_, i) => <span key={`pad-${i}`} />)}{days.map((day) => { const date = dateOf(day); const rec = records[date]; const ring = rec?.summary ? Math.min(100, (rec.summary.standCount / rec.summary.goal) * 100) : 0; const hasRecord = !!rec && (rec.totalSeconds > 0 || rec.movementCount > 0); return <button key={day} onClick={() => setSelectedDate(date)} disabled={date > todayIso} style={date > todayIso ? { opacity: 0.35 } : undefined} className={`${date === todayIso ? "today" : ""} ${selectedDate === date ? "is-selected" : ""} ${hasRecord ? "has-ring" : ""}`}><span>{day}</span>{hasRecord && <i style={{ "--ring": `${Math.max(ring, 8)}%` } as React.CSSProperties} />}</button>; })}</div><div className="calendar-legend"><span><i className="legend-ring" /> 일어나기 목표 달성률</span><span className="calendar-selected-label">{selectedMonthLabel}월 {selectedDay}일 선택됨</span></div><div className="record-sheet"><div className="record-sheet-heading"><div><span className="section-kicker">{selectedDate}</span><h3>{selectedMonthLabel}월 {selectedDay}일의 기록</h3></div><span className="record-day-score">{sm ? `${sm.standCount}/${sm.goal}회${sm.standDone ? " ✓" : ""}` : "-"}</span></div>{selected ? <><div className="record-row"><span className="record-row-icon"><Clock3 size={17} /></span><div><strong>좌식시간 (추정)</strong><span>{formatDuration(selected.totalSeconds)}</span></div></div><div className="record-row"><span className="record-row-icon"><Footprints size={17} /></span><div><strong>일어나기</strong><span>{sm ? `${sm.standCount}/${sm.goal}회${sm.standDone ? " · 목표 달성" : ""}` : "-"}</span></div></div>{sm && <div className="record-row"><span className="record-row-icon"><BarChart3 size={17} /></span><div><strong>이날 한 동작</strong><span>{sm.totalCount}회 (서서 {sm.totalCount - sm.seatedCount}회 + 앉아서 {sm.seatedCount}회){sm.plannedSitMin ? ` · 이날 앉을 예정이던 시간 ${formatMinutes(sm.plannedSitMin)}` : ""}</span></div></div>}</> : <div className="record-row"><span className="record-row-icon"><Info size={17} /></span><div><strong>기록이 없어요</strong><span>{selectedDate === todayIso ? "오늘 사용을 시작하면 여기에 쌓여요" : "이 날은 앱을 사용하지 않았어요"}</span></div></div>}{selected && <SegmentList segments={selected.segments ?? []} current={selectedDate === todayIso ? currentSeg : null} />}<div className="record-row record-row--signal"><span className="record-row-icon record-row-icon--peach"><Droplets size={17} /></span><div><strong>부종 기록</strong><span>{selected?.edema ? `${selected.edema}` : "그날 다리 붓기를 남겨보세요"}</span></div></div><div className="signal-picker"><div>{(["없음", "약함", "보통", "심함"] as EdemaLevel[]).map((lv) => <button key={lv} className={selected?.edema === lv ? "is-active" : ""} onClick={() => chooseEdema(lv)}>{lv}</button>)}</div></div></div><BottomNav current="calendar" onNavigate={onNavigate} /></div>;
+  return <div className="screen app-screen calendar-screen"><StatusBar /><div className="page-header"><div><span className="section-kicker">YOUR RECORD</span><h2>캘린더</h2></div><button className="icon-button" onClick={() => { setYear(Number(todayIso.slice(0, 4))); setMonth(Number(todayIso.slice(5, 7))); setSelectedDate(todayIso); }}><MoreHorizontal size={19} /></button></div><div className="calendar-summary"><div className="calendar-summary-icon"><CalendarDays size={17} /></div><div><strong>이번 달의 리듬</strong><span>{loading ? "불러오는 중..." : `이번 달 ${recordedDays}일 기록 · 그중 일어나기 목표를 다 채운 날 ${doneDays}일`}</span></div><div className="calendar-summary-score">{totalMovements}<span>회</span></div></div><div className="month-switcher"><button onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{year}년 {month}월</strong><button onClick={() => moveMonth(1)} disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.3 } : undefined}><ChevronRight size={18} /></button></div><div className="calendar-weekdays">{WEEKDAY_LABEL.map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{Array.from({ length: firstWeekday }, (_, i) => <span key={`pad-${i}`} />)}{days.map((day) => { const date = dateOf(day); const rec = records[date]; const ring = rec?.summary ? Math.min(100, (rec.summary.standCount / rec.summary.goal) * 100) : 0; const hasRecord = !!rec && (rec.totalSeconds > 0 || rec.movementCount > 0); return <button key={day} onClick={() => setSelectedDate(date)} disabled={date > todayIso} style={date > todayIso ? { opacity: 0.35 } : undefined} className={`${date === todayIso ? "today" : ""} ${selectedDate === date ? "is-selected" : ""} ${hasRecord ? "has-ring" : ""}`}><span>{day}</span>{hasRecord && <i style={{ "--ring": `${Math.max(ring, 8)}%` } as React.CSSProperties} />}</button>; })}</div><div className="calendar-legend"><span><i className="legend-ring" /> 일어나기 목표 달성률</span><span className="calendar-selected-label">{selectedMonthLabel}월 {selectedDay}일 선택됨</span></div><div className="record-sheet"><div className="record-sheet-heading"><div><span className="section-kicker">{selectedDate}</span><h3>{selectedMonthLabel}월 {selectedDay}일의 기록</h3></div><span className="record-day-score">{sm ? `${sm.standCount}/${sm.goal}회${sm.standDone ? " ✓" : ""}` : "-"}</span></div>{selected ? <><div className="record-row"><span className="record-row-icon"><Clock3 size={17} /></span><div><strong>좌식시간 (추정)</strong><span>{formatDuration(selected.totalSeconds)}</span></div></div><div className="record-row"><span className="record-row-icon"><Footprints size={17} /></span><div><strong>일어나기</strong><span>{sm ? `${sm.standCount}/${sm.goal}회${sm.standDone ? " · 목표 달성" : ""}` : "-"}</span></div></div>{sm && <div className="record-row"><span className="record-row-icon"><BarChart3 size={17} /></span><div><strong>이날 한 동작</strong><span>{sm.totalCount}회 (서서 {sm.totalCount - sm.seatedCount}회 + 앉아서 {sm.seatedCount}회){sm.plannedSitMin ? ` · 이날 앉을 예정이던 시간 ${formatMinutes(sm.plannedSitMin)}` : ""}</span></div></div>}</> : <div className="record-row"><span className="record-row-icon"><Info size={17} /></span><div><strong>기록이 없어요</strong><span>{selectedDate === todayIso ? "오늘 사용을 시작하면 여기에 쌓여요" : "이 날은 앱을 사용하지 않았어요"}</span></div></div>}{selected && <SegmentList segments={selected.segments ?? []} breaks={selected.breaks ?? []} current={selectedDate === todayIso ? currentSeg : null} />}<div className="record-row record-row--signal"><span className="record-row-icon record-row-icon--peach"><Droplets size={17} /></span><div><strong>부종 기록</strong><span>{selected?.edema ? `${selected.edema}` : "그날 다리 붓기를 남겨보세요"}</span></div></div><div className="signal-picker"><div>{(["없음", "약함", "보통", "심함"] as EdemaLevel[]).map((lv) => <button key={lv} className={selected?.edema === lv ? "is-active" : ""} onClick={() => chooseEdema(lv)}>{lv}</button>)}</div></div></div><BottomNav current="calendar" onNavigate={onNavigate} /></div>;
 }
 
 function formatMinutes(min: number) {
   const m = Math.max(0, Math.round(min));
-  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
-  return `${m}m`;
+  if (m >= 60) return m % 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${Math.floor(m / 60)}시간`;
+  return `${m}분`;
 }
 
 function StatsScreen({ userId, onNavigate, weeklyMinutes, breakIntervalMin }: { userId: string; onNavigate: (next: NavItem["id"]) => void; weeklyMinutes: { date: string; minutes: number }[]; breakIntervalMin: number }) {
@@ -1128,6 +1126,7 @@ export default function Home() {
   const [todayRecoveries, setTodayRecoveries] = useState<RecoveryRecord[]>([]);
   const [todayInfo, setTodayInfo] = useState<TodayInfo>(EMPTY_TODAY);
   const [todaySegments, setTodaySegments] = useState<SitSegment[]>([]);
+  const [todayBreaks, setTodayBreaks] = useState<{ start: string; end: string }[]>([]);
   const [currentSeg, setCurrentSeg] = useState<{ start: string; source: SitSource } | null>(null);
   const [lowHours, setLowHours] = useState<{ hour: number; sent: number; rate: number }[]>([]);
   const heldRef = useRef(false); // 수업 중이라 보류한 알림
@@ -1173,6 +1172,7 @@ export default function Home() {
     setTodayMoves(dash.todayMoves ?? []);
     setTodayRecoveries(dash.todayRecoveries ?? []);
     setTodaySegments(dash.todaySegments ?? []);
+    setTodayBreaks(dash.todayBreaks ?? []);
     setCurrentSeg(dash.currentSegment ?? null);
     setLowHours(dash.lowHours ?? []);
     if (dash.summary) setTodayInfo({ summary: dash.summary, suggestGoal: dash.suggestGoal, streak: dash.streak, history: dash.history ?? {} });
@@ -1768,6 +1768,7 @@ export default function Home() {
         movementCount={movementCount}
         today={todayInfo}
         segments={todaySegments}
+        breaks={todayBreaks}
         currentSeg={currentSeg}
         onSetGoal={(goal) => handleSetToday({ goal })}
         onSetPlanned={(plannedSitMin) => handleSetToday({ plannedSitMin, goal: null })}
@@ -1782,7 +1783,7 @@ export default function Home() {
         onNavigate={goToMain}
       />
     );
-  }, [authMode, authSubmitting, authError, moveMode, onboardingStep, screen, session, continuousSeconds, todaySeconds, movementCount, zone, trackingOn, weeklyMinutes, schedule, reminders, notifyOn, pushOn, pushSupported, googleClientId, providers, autoDetect, autoPaused, gpsMsg, todayInfo, profile, todayMoves, todayRecoveries, quiet, todaySegments, currentSeg, lowHours]);
+  }, [authMode, authSubmitting, authError, moveMode, onboardingStep, screen, session, continuousSeconds, todaySeconds, movementCount, zone, trackingOn, weeklyMinutes, schedule, reminders, notifyOn, pushOn, pushSupported, googleClientId, providers, autoDetect, autoPaused, gpsMsg, todayInfo, profile, todayMoves, todayRecoveries, quiet, todaySegments, todayBreaks, currentSeg, lowHours]);
 
   return <main className="prototype-page"><div className="ambient ambient-one" /><div className="ambient ambient-two" /><div className="prototype-layout"><PrototypeRail screen={screen} onNavigate={goTo} /><PhoneShell screen={screen}>{screenContent}{moveSheetOpen && <MoveSheet onClose={() => setMoveSheetOpen(false)} onSelect={chooseMove} />}{askSitting && <div className="sheet-backdrop"><div className="move-sheet" onClick={(e) => e.stopPropagation()}><div className="sheet-handle" /><div className="sheet-heading"><div><span className="section-kicker">ARE YOU SITTING?</span><h2>지금 앉아 계신가요?</h2><p>움직임이 멈춘 것 같아요. 앉았다면 좌식 타이머를 다시 켤게요.</p></div></div><div className="ask-actions"><button className="primary-button" onClick={() => { setAskSitting(false); void setTracking(true, false); }}><Check size={17} /> 네, 앉았어요</button><button className="secondary-button" onClick={() => setAskSitting(false)}>아니요, 계속 움직여요</button></div></div></div>}{toast && <div className="toast-message"><Check size={16} /> {toast}</div>}</PhoneShell></div><footer className="prototype-footer"><span>INTERACTIVE MOBILE PROTOTYPE</span><span>사용자 행동을 바꾸는 가장 작은 시작점</span><span>© 2026 SIJAKJEOM</span></footer></main>;
 }

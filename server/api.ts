@@ -44,7 +44,7 @@ import {
 } from "./db";
 import { fetchIcsFromUrl, parseIcs } from "./ics";
 import { getPublicKey } from "./push";
-import { EXERCISE_BY_ID, LIMITATIONS, metCorrection, type BodyProfile, type Limitation } from "../shared/scoring";
+import { EXERCISE_BY_ID, LIMITATIONS, standBreaksOf, metCorrection, type BodyProfile, type Limitation } from "../shared/scoring";
 
 // 몸 정보 검증: 범위를 벗어나거나 비운 값은 저장하지 않음 (모두 선택 입력)
 function cleanProfile(raw: unknown): BodyProfile | null {
@@ -217,6 +217,7 @@ export function registerApiRoutes(app: Express) {
       todayMoves: today.moves ?? [],
       todayRecoveries: today.recoveries ?? [],
       todaySegments: [...(today.segments ?? []), ...scheduleSegments(id, todayIso())],
+      todayBreaks: standBreaksOf(today.moves ?? []),
       currentSegment: getCurrentSegment(id),
       lowHours: lowResponseHours(id),
       ...getToday(id),

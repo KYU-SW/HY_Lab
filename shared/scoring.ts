@@ -357,3 +357,69 @@ export function recommendedSec(category: ExerciseCategory, sitSec: number) {
   if ((category === "walk" || category === "strength") && sitSec >= LONG_SIT_MIN * 60) return Math.max(base, LONG_SIT_SEC);
   return base;
 }
+
+// ---------- 좌식 구간 합산 (화면·CSV 공통 규칙) ----------
+
+export interface SitSpan { start: string; end: string; source: string }
+export interface Span { start: string; end: string }
+
+/**
+ * 확인된 기립·이동 구간: 서서 한 동작 기록의 [완료 시각 − 실제 한 시간, 완료 시각].
+ * 시작·끝을 알 수 있는 시간만 쓰고, 임의 길이를 만들지 않는다. 앉아서 한 동작은 제외.
+ */
+export function standBreaksOf(moves: { at: string; exerciseId: string; durationSec: number }[]): Span[] {
+  return moves
+    .filter((m) => m.at && m.durationSec > 0 && EXERCISE_BY_ID[m.exerciseId] && EXERCISE_BY_ID[m.exerciseId].category !== "seated")
+    .map((m) => { const end = new Date(m.at).getTime(); return { start: new Date(end - m.durationSec * 1000).toISOString(), end: m.at }; });
+}
+
+type Iv = [number, number];
+const toIv = (s: Span): Iv => [new Date(s.start).getTime(), new Date(s.end).getTime()];
+function unionIv(list: Iv[]): Iv[] {
+  const out: Iv[] = [];
+  for (const [a, b] of list.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+function subtractIv(list: Iv[], holes: Iv[]): Iv[] {
+  let cur = list;
+  for (const [h1, h2] of holes) {
+    const next: Iv[] = [];
+    for (const [a, b] of cur) {
+      if (h2 <= a || h1 >= b) { next.push([a, b]); continue; }
+      if (h1 > a) next.push([a, h1]);
+      if (h2 < b) next.push([h2, b]);
+    }
+    cur = next;
+  }
+  return cur;
+}
+const minOf = (ms: number) => Math.round(ms / 60000);
+
+/**
+ * 좌식 구간 합산 규칙
+ * ① 미확인(앱 닫힘·타이머 꺼짐)은 합계에서 뺀다
+ * ② 확인된 기립·이동 구간이 있으면 그 시간은 측정·자기보고·일정 추정 어느 쪽이든 앉은 시간에서 뺀다 (일정 추정보다 우선)
+ * ③ 출처가 달라도 겹치는 시간은 한 번만 센다
+ * 출처별 분량(bySource)은 원래 구간 그대로(같은 출처끼리 겹침만 제거) 따로 보여준다.
+ */
+export function combineSitting(segments: SitSpan[], breaks: Span[] = []) {
+  const holes = unionIv(breaks.map(toIv));
+  const valid = segments.filter((s) => s.source !== "unknown").map(toIv);
+  const merged = unionIv(subtractIv(unionIv(valid), holes));
+  const lens = merged.map(([a, b]) => b - a);
+  const bySource: Record<string, number> = {};
+  for (const src of Array.from(new Set(segments.map((s) => s.source)))) {
+    bySource[src] = minOf(unionIv(segments.filter((s) => s.source === src).map(toIv)).reduce((t, [a, b]) => t + b - a, 0));
+  }
+  const breakInSit = unionIv(valid).reduce((t, iv) => t + subtractIv([iv], subtractIv([iv], holes)).reduce((u, [a, b]) => u + b - a, 0), 0);
+  return {
+    merged: merged.map(([a, b]) => ({ start: new Date(a).toISOString(), end: new Date(b).toISOString() })),
+    totalMin: minOf(lens.reduce((t, x) => t + x, 0)),
+    longestMin: lens.length ? minOf(Math.max(...lens)) : null,
+    bySource,
+    breakMin: minOf(breakInSit),
+  };
+}
