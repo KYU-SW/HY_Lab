@@ -21,7 +21,7 @@
 
 ## 사용자 설문 결과
 
-시작점을 사용해 본 20명에게 사용 후 설문을 받았다(구글 폼, 조사 기간: 11월 22일~11월 30일 기입). 담당 조예은·송희범 공동. 응답 원자료: [verification/survey/responses-20.csv](verification/survey/responses-20.csv) 
+시작점을 사용해 본 20명에게 사용 후 설문을 받았다(구글 폼, 조사 기간: 2026-11-22~11-30). 담당 조예은·송희범 공동. 응답 원자료: [verification/survey/responses-20.csv](verification/survey/responses-20.csv) 
 
 - 응답자: 20명. 
 - 척도: 1~5점. 숫자가 클수록 "그렇다·자주"에 가깝다. 8번(방해)은 숫자가 클수록 방해가 컸다는 뜻이다.

@@ -237,5 +237,5 @@ npm start
 | [device-test.md](device-test.md) | 알림 보류 시험 결과와 실기기 시험 절차 |
 | [contribution-joyeeun.md](contribution-joyeeun.md) | 조예은 개인 기여 확인서 |
 | [review-response-2026-12-03.md](review-response-2026-12-03.md) | 12/03 평가 지적별 대응 |
-| [01. 제안/](01.%20%EC%A0%9C%EC%95%88/) | 제안서·초기 개발 기획서(V0.0.1~V0.7.0)·일정 계획 |
+| [01. 제안/](01.%20%EC%A0%9C%EC%95%88/) | 제안서(V0.0.1~V0.7.0)·초기 개발 기획서(V0.0.1~V0.8.0)·일정 계획 |
 | [06. 완료/](06.%20%EC%99%84%EB%A3%8C/) | KY-FESTA 판넬, 발표 PPT |
