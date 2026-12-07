@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 송희범 (PM2) | 앱 구현 대부분: 로그인·토큰 인증, 좌식 타이머·좌식 구간 합산, 걷기 자동 감지(GPS·걸음 박자), 일정·ICS 가져오기, 수업 중 알림 보류·재판단, 웹 푸시, 운동 추천·몸 정보·건강 정보 동의, 캘린더·통계, CSV 내보내기·계정 삭제 | [PR #3](https://github.com/KYU-SW/HY_Lab/pull/3), 이후 [main 커밋](https://github.com/KYU-SW/HY_Lab/commits/main/) |
 | | 기록 규칙 설계와 근거 조사: 100점 점수제 → 일어나기 달성률(확정안 v4), 목표 범위, 추천 규칙, 부위별 제외 동작 | 확정안 v4·발표 정리 PDF, [shared/scoring.ts](shared/scoring.ts), [evidence.md](evidence.md) |
-| | 배포·운영: Render 배포, Neon DB 연결, 환경 변수 관리 | Render·Neon 설정, [.env.example](.env.example) |
+| | 배포·운영: Render 배포, Neon DB 연결, 환경 변수 관리 | Render·Neon 설정, 환경 변수 목록은 README "환경변수" 표 |
 | | 문서·시험: 기본·상세설계서, 산출물·형상·위험·품질 관리 계획서, 단위·통합 시험계획서, 단위 시험·스모크 테스트·CI | 문서 V0.0.2~V0.0.3, [test-results.md](test-results.md), [tests/](tests), [scripts/](scripts) |
 | | 점검 대응: 팀원 점검 문서 2건의 항목(P0~P2, 좌식 합산·CSV) 수정 | 점검 피드백 대응 정리 PDF, 해당 수정 커밋 |
 | 조예은 (PM1) | 기획: 프로젝트 초기 개발 기획서, 앱 이름 "시작점"과 초기 화면 구성 | 기획서 V0.0.1 |
