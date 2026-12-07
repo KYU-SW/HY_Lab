@@ -4,7 +4,7 @@
 
 강의실에서 과제를 하거나 도서관에서 공부할 때는 휴식 알림이 와도 바로 일어나기 어렵습니다. 시작점은 시간표에 등록한 수업 중에는 휴식 알림을 보류하고, 수업이 끝나면 현재 기록을 다시 확인해 안내합니다. 사용자는 장소와 남은 시간에 맞는 동작을 선택하고 실천 기록을 남깁니다.
 
-건양대학교 창의설계 팀 프로젝트입니다. 이 문서는 2026년 11월 27일 저장소 `main`의 `90b2cd5`와 소스 기준 `d9d8da2`를 확인해 작성했습니다.
+건양대학교 창의설계 팀 프로젝트입니다. 이 문서는 2026년 12월 8일 `main` 기준으로 갱신했습니다.
 
 [실행 방법](#실행-방법) · [기술과 데이터 흐름](#기술과-데이터-흐름) · [검증 결과](#검증-결과와-남은-작업) · [팀 기여](#팀과-개인-기여) · [상세 문서](#상세-문서)
 
@@ -134,7 +134,7 @@ flowchart TD
 
 | 계정 | 확인한 작업 | 근거 |
 | --- | --- | --- |
-| [month21](https://github.com/month21) | 초기 프로토타입, 타이머·캘린더 수정, 스트레칭 카드 수정 | `8827c2d`, [PR #1](https://github.com/KYU-SW/HY_Lab/pull/1), [PR #2](https://github.com/KYU-SW/HY_Lab/pull/2) |
+| [month21](https://github.com/month21) (조예은) | 저장소 개설, 초기 프로토타입(타이머·캘린더·스트레칭 화면), 11/27 문서 초판, 12/07 알림 보류 시험·평가 대응, 자정 무렵 스모크 테스트 실패 수정, 중첩 복사본 삭제 | `c24d8f9`, `8827c2d`, `90b2cd5`, `e7de3ee`, [시험 결과](device-test.md), [개인 기여 확인서](contribution-joyeeun.md) |
 | [songhb2005](https://github.com/songhb2005) | 로그인·타이머·캘린더 관련 PR 개설·병합, 이후 화면·서버·공통 규칙 업데이트 커밋 | [PR #3](https://github.com/KYU-SW/HY_Lab/pull/3), [개발 이력](https://github.com/KYU-SW/HY_Lab/commits/main/) |
 
 `songhb2005`는 송희범(PM2), `month21`은 조예은(PM1)입니다. 송희범은 앱 구현 대부분·기록 규칙 설계와 근거·배포·설계/시험 문서·점검 대응을, 조예은은 기획서·초기 프로토타입·실기기 점검·판넬을 맡았고, 설문은 공동으로 진행합니다.
@@ -143,9 +143,9 @@ flowchart TD
 
 ## 실행 방법
 
-저장소 **루트**에서 실행합니다. 내부 `HY_Lab/`에도 이전 복사본이 있으므로 최초 clone 뒤 한 번 `cd HY_Lab`한 위치의 `package.json`을 사용합니다.
+저장소 **루트**의 `package.json`을 사용합니다.
 
-Node.js 22.12 이상과 npm을 권장합니다. 실제 타입 검사·빌드는 Node.js 24.22.3에서 확인했습니다.
+Node.js 22.12 이상과 npm을 권장합니다. CI는 Node.js 22로 타입 검사·빌드·시험을 실행합니다.
 
 ```bash
 git clone https://github.com/KYU-SW/HY_Lab.git
@@ -196,9 +196,10 @@ npm start
 | 단위 시험 | `npm run test:unit` 31/31 통과 (기록 규칙·추천·걷기 감지·좌식 합산). [로그](verification/unit-test.log) |
 | 스모크 테스트 | `npm run test:smoke` 14/14 통과 (가입→기록→일정→운동→조회→CSV→권한·입력 오류→삭제). [로그](verification/smoke-test.log) |
 | CI | [GitHub Actions](.github/workflows/ci.yml): PR·main마다 설치→타입 검사→빌드→단위→스모크 |
-| 실기기 시험 (걷기 감지·푸시·수업 중 보류) | 팀원 점검으로 일부 확인, 정식 기록은 진행 예정 |
+| 알림 보류·지정 시각 알림 (T04~T07, T13) | 2026-12-07 에뮬레이션 11/11 통과 (실제 서버·Chrome·푸시 수신기). [결과](device-test.md) · [로그·캡처](verification/device-emulation/) |
+| 실기기 시험 (휴대폰 알림 표시·걷기 감지) | 절차 작성, 진행 예정. [절차](device-test.md) |
 | 사용자 조사·효과 비교 | 계획 작성, 결과 미수집 |
-| 중복 폴더 `HY_Lab/` | 삭제 절차 작성, 배포 경로 확인 후 삭제 |
+| 중복 폴더 `HY_Lab/` | 2026-12-08 삭제 (`c7d3443`) |
 
 전체 결과와 이전 시험 절차(T01~T13)별 대응은 [test-results.md](test-results.md)에 있습니다.
 
@@ -216,10 +217,9 @@ npm start
 | `client/src/lib/motion.ts` | 걷기 자동 감지 |
 | `server/auth.ts` | 로그인 토큰·본인 확인 |
 | 루트의 `*.md`, `verification/` | 근거·비교·기여·평가·시험 문서와 실행 로그 |
-| `tests/`, `scripts/`, `.github/workflows/` | 단위 시험, 스모크 테스트, CI |
-| 내부 `HY_Lab/` | 이전 중첩 복사본, 비교·정리 대상 |
+| `tests/`, `scripts/`, `.github/workflows/` | 단위 시험, 스모크 테스트, 알림 보류 시험, CI |
 
-최신 코드는 루트에 있고, 내부 `HY_Lab/`은 이전 복사본이라 배포 경로 확인 후 삭제합니다. [역할 정의·차이·정리 절차](repository-structure.md)
+이전 중첩 복사본 `HY_Lab/`은 2026-12-08에 삭제했습니다. [정리 기록](repository-structure.md)
 
 ## 상세 문서
 
@@ -232,4 +232,7 @@ npm start
 | [contributions.md](contributions.md) | 계정별 작업·팀원 확인·AI 활용 |
 | [evaluation.md](evaluation.md) | 소규모 시험 조건·지표·기록 양식 |
 | [test-results.md](test-results.md) | 실행 결과와 기능 시험 절차 |
-| [repository-structure.md](repository-structure.md) | 중복 폴더 역할과 정리 절차 |
+| [repository-structure.md](repository-structure.md) | 중복 폴더 정리 기록 |
+| [device-test.md](device-test.md) | 알림 보류 시험 결과와 실기기 시험 절차 |
+| [contribution-joyeeun.md](contribution-joyeeun.md) | 조예은 개인 기여 확인서 |
+| [review-response-2026-12-03.md](review-response-2026-12-03.md) | 12/03 평가 지적별 대응 |
