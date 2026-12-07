@@ -39,13 +39,16 @@ try {
   const hm = (d) => d.toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" });
   const now = new Date();
   const dow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Seoul" })).getDay();
+  // 지금 앞뒤 1시간 수업. 자정을 넘으면 시작 23:18·끝 01:18처럼 뒤집히므로 같은 날(00:00~23:59) 안으로 자른다.
+  const clsStart = hm(new Date(+now - 3600e3)) > hm(now) ? "00:00" : hm(new Date(+now - 3600e3));
+  const clsEnd = hm(new Date(+now + 3600e3)) < hm(now) ? "23:59" : hm(new Date(+now + 3600e3));
 
   await T("SM01", "회원가입·로그인", async () => { const res = await j("POST", "/api/auth/login", { email: `smokea${r}@test.local`, password: "pass1234" }); const d = await res.json(); return [res.status === 200 && !!(d.user?.token ?? d.token), res.status]; });
   await T("SM02", "토큰 없이 요청 → 401", async () => { const s = (await j("GET", `/api/dashboard/${a.id}`)).status; return [s === 401, s]; });
   await T("SM03", "다른 사용자 기록 → 403", async () => { const s = (await j("GET", `/api/dashboard/${b.id}`, null, a.token)).status; return [s === 403, s]; });
   await T("SM04", "좌식 타이머 기록(heartbeat)", async () => { const res = await j("POST", "/api/heartbeat", { user_id: a.id, seconds: 30 }, a.token); const d = await res.json(); return [res.status === 200 && d.todaySeconds >= 30, `오늘 ${d.todaySeconds}초`]; });
   await T("SM05", "목표 저장(앉을 시간 4시간, 목표 5회)", async () => { const d = await (await j("PUT", `/api/users/${a.id}/today`, { goal: 5, plannedSitMin: 240 }, a.token)).json(); return [d.summary?.goal === 5 && d.summary?.goalRec === 8, `목표 ${d.summary?.goal}, 권장 ${d.summary?.goalRec}`]; });
-  await T("SM06", "일정 등록(지금 앞뒤 1시간 수업)", async () => { const s = (await j("POST", `/api/users/${a.id}/schedule`, { day: dow, start: hm(new Date(+now - 3600e3)), end: hm(new Date(+now + 3600e3)), title: "스모크 수업", notify: false }, a.token)).status; return [s < 300, s]; });
+  await T("SM06", "일정 등록(지금 앞뒤 1시간 수업)", async () => { const s = (await j("POST", `/api/users/${a.id}/schedule`, { day: dow, start: clsStart, end: clsEnd, title: "스모크 수업", notify: false }, a.token)).status; return [s < 300, s]; });
   await j("PATCH", `/api/users/${a.id}`, { trackingEnabled: false }, a.token);
   await T("SM14", "타이머 끈 뒤 heartbeat는 누적 안 됨", async () => { const d = await (await j("POST", "/api/heartbeat", { user_id: a.id, seconds: 30 }, a.token)).json(); return [d.todaySeconds === 30, `오늘 ${d.todaySeconds}초 (끄기 전 30초)`]; });
   await T("SM07", "운동 완료 → 일어나기 1회", async () => { const d = await (await j("POST", "/api/movements", { user_id: a.id, exerciseId: "walk_easy", durationSec: 300, check: "verified" }, a.token)).json(); return [d.summary?.standCount === 1, `일어나기 ${d.summary?.standCount}`]; });
